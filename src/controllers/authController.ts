@@ -4,7 +4,11 @@ import userModel from "../models/userModel";
 import { checkPassword, hashPassword } from "../lib/hash";
 import jwt from "jsonwebtoken";
 import { sendEmail } from "../lib/email";
-import { createAccessToken, createRefreshToken } from "../lib/token";
+import {
+  createAccessToken,
+  createRefreshToken,
+  verifyRefreshToken,
+} from "../lib/token";
 
 const getAppUrl = () => {
   return process.env.APP_URL || `http://localhost:${process.env.PORT}`;
@@ -172,7 +176,7 @@ export const loginHandler = async (req: Request, res: Response) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    return res.json({
+    return res.status(200).json({
       message: "Logged in successfully",
       accessToken,
       user: {
@@ -184,6 +188,62 @@ export const loginHandler = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.log("Error during login:", error);
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
+};
+
+export const refreshHandler = async (req: Request, res: Response) => {
+  try {
+    const token = req.cookies?.refreshToken as string | undefined;
+
+    if (!token) {
+      return res.status(401).json({ message: "Refresh token is missing" });
+    }
+
+    const payload = verifyRefreshToken(token);
+
+    const user = await userModel.findById(payload.sub);
+
+    if (!user) {
+      return res.status(401).json({ message: "User nout found." });
+    }
+
+    if (user.tokenVersion !== payload.tokenVersion) {
+      return res.status(401).json({ message: "Refresh token is not valid." });
+    }
+
+    const newAccessToken = createAccessToken(
+      user.id,
+      user.role,
+      user.tokenVersion,
+    );
+
+    const newRefreshToken = createRefreshToken(user.id, user.tokenVersion);
+
+    const isProd = process.env.NODE_ENV === "production";
+
+    res.cookie("refreshToken", newRefreshToken, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      message: "Token refreshed",
+      accessToken: newAccessToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        isEmailVerified: user.isEmailVerified,
+        twoFactorEnabled: user.twoFactorEnabled,
+      },
+    });
+  } catch (error) {
+    console.log("Error", error);
+
     return res.status(500).json({
       message: "Internal server error",
     });
