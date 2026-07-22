@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const authController_1 = require("../controllers/authController");
+const router = (0, express_1.Router)();
+router.post("/register", authController_1.registerHandler);
+router.post("/login", authController_1.loginHandler);
+router.get("/verify-email", authController_1.verifyEmailhandler);
+router.post("/refresh", authController_1.refreshHandler);
+router.post("/logout", authController_1.logoutHandler);
+router.post("/forgot-password", authController_1.forgotPasswordHandler);
+router.get("/reset-password", authController_1.resetPasswordPageHandler);
+router.post("/reset-password", authController_1.resetPasswordHandler);
+exports.default = router;
